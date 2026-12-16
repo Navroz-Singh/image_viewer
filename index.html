@@ -224,7 +224,7 @@
 
     <div class="group">
       <button class="btn" id="zoomOutBtn" title="Zoom Out (-)">−</button>
-      <input type="number" id="zoomInput" value="100" min="10" max="300" step="any" inputmode="decimal" title="Zoom percentage (10% – 300%)" />
+      <input type="number" id="zoomInput" value="100" min="3" max="300" step="any" inputmode="decimal" title="Zoom percentage (3% – 300%)" />
       <span class="unit">%</span>
       <button class="btn" id="zoomInBtn" title="Zoom In (+)">+</button>
       <button class="btn" id="fitBtn" title="Fit to screen width (F)">Fit</button>
@@ -246,14 +246,14 @@
     <div id="stage">
       <div id="emptyState">
         Tap <strong>Select Folder</strong> (or <strong>Select Images</strong>) above to view images top-to-bottom.<br />
-        <small>Pinch or use + / − to zoom (10% – 300%)</small>
+        <small>Pinch or use + / − to zoom (3% – 300%)</small>
       </div>
       <div id="strip" style="display: none;"></div>
     </div>
   </div>
 
   <script>
-    const MIN_ZOOM = 0.1; // 10%
+    const MIN_ZOOM = 0.03; // 10%
     const MAX_ZOOM = 3.0; // 300%
 
     const selectFolderBtn = document.getElementById("selectFolderBtn");
@@ -446,7 +446,7 @@
       { passive: false }
     );
 
-    // Mobile Two-Finger Pinch-to-Zoom (clamped 10% - 300%, drift-free)
+    // Mobile Two-Finger Pinch-to-Zoom (clamped 3% - 300%, drift-free)
     let isPinching = false;
     let pinchStartDist = 0;
     let pinchStartZoom = 1;
@@ -498,7 +498,7 @@
           updateZoomDisplay();
         }
 
-        // Prevent pinch dead-zone when hitting 10% or 300%
+        // Prevent pinch dead-zone when hitting 3% or 300%
         if (newZoom !== rawZoom) {
           pinchStartZoom = newZoom;
           pinchStartDist = Math.max(1, m.dist);
