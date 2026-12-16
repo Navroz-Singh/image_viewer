@@ -187,6 +187,7 @@
       margin: 0;
       padding: 0;
       border: 0;
+      vertical-align: top;
       user-select: none;
       -webkit-user-drag: none;
     }
@@ -223,7 +224,7 @@
 
     <div class="group">
       <button class="btn" id="zoomOutBtn" title="Zoom Out (-)">−</button>
-      <input type="number" id="zoomInput" value="100" step="any" inputmode="decimal" title="Zoom percentage (no limits)" />
+      <input type="number" id="zoomInput" value="100" min="10" max="300" step="any" inputmode="decimal" title="Zoom percentage (10% – 300%)" />
       <span class="unit">%</span>
       <button class="btn" id="zoomInBtn" title="Zoom In (+)">+</button>
       <button class="btn" id="fitBtn" title="Fit to screen width (F)">Fit</button>
@@ -245,13 +246,16 @@
     <div id="stage">
       <div id="emptyState">
         Tap <strong>Select Folder</strong> (or <strong>Select Images</strong>) above to view images top-to-bottom.<br />
-        <small>Pinch or use + / − to zoom freely without limits</small>
+        <small>Pinch or use + / − to zoom (10% – 300%)</small>
       </div>
       <div id="strip" style="display: none;"></div>
     </div>
   </div>
 
   <script>
+    const MIN_ZOOM = 0.1; // 10%
+    const MAX_ZOOM = 3.0; // 300%
+
     const selectFolderBtn = document.getElementById("selectFolderBtn");
     const selectFilesBtn = document.getElementById("selectFilesBtn");
     const folderInput = document.getElementById("folderInput");
@@ -277,6 +281,10 @@
 
     const IMAGE_EXT_RE = /\.(jpg|jpeg|png|webp|gif|avif|bmp|svg)$/i;
 
+    function clampZoom(val) {
+      return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, val));
+    }
+
     function clearCurrentImages() {
       for (const url of objectUrls) {
         URL.revokeObjectURL(url);
@@ -286,20 +294,25 @@
     }
 
     function updateZoomDisplay() {
-      const pct = zoom * 100;
-      zoomInput.value = pct >= 10 ? Math.round(pct) : Number(pct.toFixed(2));
+      zoomInput.value = Math.round(zoom * 100);
     }
 
     function applyZoomAtPoint(newZoom, anchorX, anchorY, keepAnchor = true) {
       if (!Number.isFinite(newZoom) || newZoom <= 0) return;
+
+      const clamped = clampZoom(newZoom);
+      if (keepAnchor && clamped === zoom) {
+        updateZoomDisplay();
+        return;
+      }
 
       const prevW = strip.offsetWidth || 1;
       const prevH = strip.offsetHeight || 1;
       const ratioX = (viewer.scrollLeft + anchorX - strip.offsetLeft) / prevW;
       const ratioY = (viewer.scrollTop + anchorY - strip.offsetTop) / prevH;
 
-      zoom = newZoom;
-      strip.style.width = `${Math.max(0.5, baseWidth * zoom)}px`;
+      zoom = clamped;
+      strip.style.width = `${baseWidth * zoom}px`;
       updateZoomDisplay();
 
       if (keepAnchor && objectUrls.length > 0) {
@@ -415,9 +428,8 @@
       const val = parseFloat(zoomInput.value);
       if (Number.isFinite(val) && val > 0) {
         applyZoomCenter(val / 100);
-      } else {
-        updateZoomDisplay();
       }
+      updateZoomDisplay();
     });
 
     // Desktop Ctrl + Wheel Zoom (anchored at mouse cursor)
@@ -434,7 +446,7 @@
       { passive: false }
     );
 
-    // Mobile Two-Finger Pinch-to-Zoom (with drift-free midpoint anchoring)
+    // Mobile Two-Finger Pinch-to-Zoom (clamped 10% - 300%, drift-free)
     let isPinching = false;
     let pinchStartDist = 0;
     let pinchStartZoom = 1;
@@ -475,12 +487,24 @@
         if (!isPinching || e.touches.length !== 2) return;
         e.preventDefault();
         const m = getTouchMetrics(e.touches);
-        const newZoom = pinchStartZoom * (m.dist / pinchStartDist);
-        if (!Number.isFinite(newZoom) || newZoom <= 0) return;
+        const rawZoom = pinchStartZoom * (m.dist / pinchStartDist);
+        if (!Number.isFinite(rawZoom) || rawZoom <= 0) return;
 
-        zoom = newZoom;
-        strip.style.width = `${Math.max(0.5, baseWidth * zoom)}px`;
-        updateZoomDisplay();
+        const newZoom = clampZoom(rawZoom);
+
+        if (newZoom !== zoom) {
+          zoom = newZoom;
+          strip.style.width = `${baseWidth * zoom}px`;
+          updateZoomDisplay();
+        }
+
+        // Prevent pinch dead-zone when hitting 10% or 300%
+        if (newZoom !== rawZoom) {
+          pinchStartZoom = newZoom;
+          pinchStartDist = Math.max(1, m.dist);
+          pinchRatioX = (viewer.scrollLeft + m.midX - strip.offsetLeft) / (strip.offsetWidth || 1);
+          pinchRatioY = (viewer.scrollTop + m.midY - strip.offsetTop) / (strip.offsetHeight || 1);
+        }
 
         viewer.scrollLeft = strip.offsetLeft + pinchRatioX * strip.offsetWidth - m.midX;
         viewer.scrollTop = strip.offsetTop + pinchRatioY * strip.offsetHeight - m.midY;
